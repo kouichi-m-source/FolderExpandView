@@ -68,6 +68,9 @@ class Api:
     def __init__(self, startup_path: str = None):
         # Explorerの右クリックメニュー等から渡された、最初に開くフォルダパス
         self.startup_path = startup_path
+        # 複数のウィンドウがsession.jsonを上書きし合わないよう、最初のウィンドウだけが保存する
+        self._session_lock = state.acquire()
+        self.can_save = self._session_lock is not None
 
     def list_dir(self, path: str):
         """指定フォルダ直下の一覧を返す"""
@@ -131,7 +134,7 @@ class Api:
 
     def save_session(self, data):
         """現在のタブ・展開状態を保存する"""
-        ok = state.save(data)
+        ok = self.can_save and state.save(data)
         return {"ok": ok}
 
     def get_parent(self, path: str):
