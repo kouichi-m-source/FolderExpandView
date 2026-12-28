@@ -305,9 +305,17 @@ function renderDetail(nodes) {
   `;
   grid.appendChild(header);
 
+  renderDetailRows(nodes, grid, 0);
+}
+
+// 展開中のフォルダは、行のすぐ下に色分けした囲いを出して中身を並べる
+function renderDetailRows(nodes, container, depth) {
+  const depthClass = DEPTH_CLASSES[depth % DEPTH_CLASSES.length];
+
   for (const node of nodes) {
+    const expanded = node.expanded && node.children;
     const el = document.createElement("div");
-    el.className = "row";
+    el.className = "row" + (expanded ? " row-connected " + depthClass : "");
     el.title = node.name;
     el.dataset.path = node.path;
 
@@ -348,7 +356,23 @@ function renderDetail(nodes) {
       showItemMenu(e.clientX, e.clientY, node);
     });
 
-    grid.appendChild(el);
+    container.appendChild(el);
+
+    if (expanded) {
+      const box = document.createElement("div");
+      box.className = "detail-box " + depthClass;
+      box.dataset.dir = node.path;
+      box.style.setProperty("--depth", depth + 1);
+      if (node.children.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "detail-box-empty";
+        empty.textContent = "このフォルダは空です";
+        box.appendChild(empty);
+      } else {
+        renderDetailRows(node.children, box, depth + 1);
+      }
+      container.appendChild(box);
+    }
   }
 }
 
@@ -456,10 +480,7 @@ function showItemMenu(x, y, node) {
 
   if (node.is_dir) {
     addMenuItem("開く", () => openFolder(node.path));
-    // 展開の囲いは大アイコン表示だけで描くので、詳細表示では出さない
-    if (activeTab().viewMode === "grid") {
-      addMenuItem(node.expanded ? "折りたたむ" : "展開", () => toggleExpand(node));
-    }
+    addMenuItem(node.expanded ? "折りたたむ" : "展開", () => toggleExpand(node));
   } else {
     addMenuItem("開く", () => window.pywebview.api.open_path(node.path));
   }
@@ -488,7 +509,8 @@ document.addEventListener("scroll", hideContextMenu, true);
 
 document.getElementById("content").addEventListener("contextmenu", (e) => {
   if (e.target.closest(".item") || e.target.closest(".row")) return;
-  const container = e.target.closest(".grid-view");
+  // 囲いの余白を右クリックした場合は、そのフォルダが対象
+  const container = e.target.closest(".grid-view, .detail-box");
   const destDir = container && container.dataset.dir ? container.dataset.dir : (activeTab() ? activeTab().path : null);
   if (!destDir) return;
   e.preventDefault();

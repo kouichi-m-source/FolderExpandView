@@ -355,6 +355,76 @@ body {
   gap: 12px;
 }
 
+/* ---------- 詳細表示の展開 ---------- */
+
+/* 枠線は重ねて描く(サイズ・更新日時の列が階層ごとにずれないように) */
+.row.row-connected,
+.detail-box {
+  position: relative;
+}
+
+.row.row-connected::after,
+.detail-box::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--frame);
+  pointer-events: none;
+}
+
+.row.row-connected {
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+}
+
+.row.row-connected::after {
+  border-bottom: none;
+  border-radius: inherit;
+}
+
+.detail-box {
+  flex-shrink: 0;
+  padding: 0 6px 8px 10px;
+  margin-bottom: 4px;
+  border-radius: 0 0 8px 8px;
+}
+
+/* 右側の余白の分だけ日時の列を狭めて、列の位置を上の行とそろえる */
+.detail-box .col-modified {
+  width: max(120px, calc(140px - var(--depth) * 6px));
+}
+
+.detail-box::after {
+  border-top: none;
+  border-radius: inherit;
+}
+
+.row.row-connected.depth-0, .row.row-connected.depth-0:hover, .detail-box.depth-0 {
+  --frame: var(--depth0-border);
+  background: var(--depth0-bg);
+}
+
+.row.row-connected.depth-1, .row.row-connected.depth-1:hover, .detail-box.depth-1 {
+  --frame: var(--depth1-border);
+  background: var(--depth1-bg);
+}
+
+.row.row-connected.depth-2, .row.row-connected.depth-2:hover, .detail-box.depth-2 {
+  --frame: var(--depth2-border);
+  background: var(--depth2-bg);
+}
+
+.row.row-connected.selected {
+  outline: 2px solid var(--accent-border);
+  outline-offset: -3px;
+}
+
+.detail-box-empty {
+  padding: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
 /* ---------- 右クリックメニュー ---------- */
 
 #context-menu {
