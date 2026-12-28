@@ -78,11 +78,31 @@ function renderTabBar() {
   }
 }
 
-function switchTab(id) {
+async function switchTab(id) {
   activeTabId = id;
   renderTabBar();
   renderRoot();
   persistSession();
+  const tab = activeTab();
+  if (tab && tab.error) {
+    await loadTab(tab, tab.savedExpanded);
+    renderRoot();
+  }
+}
+
+// タブの中身を読み込む。読めない場合も、パスと展開状態は残しておく
+async function loadTab(tab, expandedPaths) {
+  const res = await window.pywebview.api.list_dir(tab.path);
+  if (!res.ok) {
+    tab.error = res.error || "読み込みに失敗しました";
+    tab.savedExpanded = expandedPaths;
+    tab.rootNodes = [];
+    return;
+  }
+  const nodes = res.entries.map(makeNode);
+  await restoreExpanded(nodes, new Set(expandedPaths));
+  tab.error = null;
+  tab.rootNodes = nodes;
 }
 
 async function addTab(path) {
@@ -163,15 +183,17 @@ function showPlaceholder() {
 
 /* ---------- サムネイル ---------- */
 
-function loadThumbnail(node, imgEl, size) {
-  const cached = thumbCache.get(node.path);
+function loadThumbnail(node, imgEl) {
+  // 中身が変わったら作り直す。大きさは最大表示に合わせて1種類にする
+  const key = `${node.path}|${node.modified}|${node.size}`;
+  const cached = thumbCache.get(key);
   if (cached) {
     imgEl.src = cached;
     return;
   }
-  window.pywebview.api.get_thumbnail(node.path, size).then((res) => {
+  window.pywebview.api.get_thumbnail(node.path, ICON_SIZE_MAX).then((res) => {
     if (res && res.ok) {
-      thumbCache.set(node.path, res.data);
+      thumbCache.set(key, res.data);
       imgEl.src = res.data;
     } else {
       // 生成に失敗した場合は絵文字アイコンにフォールバック
@@ -192,7 +214,7 @@ function makeIcon(node) {
     const img = document.createElement("img");
     img.className = "icon icon-thumb";
     img.alt = node.name;
-    loadThumbnail(node, img, 96);
+    loadThumbnail(node, img);
     return img;
   }
   return makeIconGlyph(node, "icon");
@@ -203,7 +225,7 @@ function makeIconInline(node) {
     const img = document.createElement("img");
     img.className = "icon-inline icon-thumb-small";
     img.alt = node.name;
-    loadThumbnail(node, img, 32);
+    loadThumbnail(node, img);
     return img;
   }
   return makeIconGlyph(node, "icon-inline");
@@ -346,6 +368,11 @@ function renderRoot() {
   btnViewGrid.classList.toggle("active", tab.viewMode === "grid");
   btnViewDetail.classList.toggle("active", tab.viewMode === "detail");
 
+  if (tab.error) {
+    showError(`${tab.error}(タブをクリックすると読み直します)`);
+    return;
+  }
+
   if (tab.rootNodes.length === 0) {
     const empty = document.createElement("div");
     empty.id = "empty-msg";
@@ -429,7 +456,10 @@ function showItemMenu(x, y, node) {
 
   if (node.is_dir) {
     addMenuItem("開く", () => openFolder(node.path));
-    addMenuItem(node.expanded ? "折りたたむ" : "展開", () => toggleExpand(node));
+    // 展開の囲いは大アイコン表示だけで描くので、詳細表示では出さない
+    if (activeTab().viewMode === "grid") {
+      addMenuItem(node.expanded ? "折りたたむ" : "展開", () => toggleExpand(node));
+    }
   } else {
     addMenuItem("開く", () => window.pywebview.api.open_path(node.path));
   }
@@ -506,7 +536,7 @@ async function renameItem(node) {
     alert(result.error || "名前の変更に失敗しました");
     return;
   }
-  refreshCurrent();
+  refreshCurrent({ from: node.path, to: result.path });
 }
 
 async function createFolderHere(destDir) {
@@ -520,10 +550,19 @@ async function createFolderHere(destDir) {
   refreshCurrent();
 }
 
-function refreshCurrent() {
+// 展開状態を保ったまま読み直す。名前を変えた場合は renamed で新旧のパスを渡す
+function refreshCurrent(renamed) {
   const tab = activeTab();
   if (!tab || !tab.path) return;
-  openFolder(tab.path, { pushHistory: false, clearForward: false });
+  let expanded = [];
+  collectExpandedPaths(tab.rootNodes, expanded);
+  if (renamed) {
+    const { from, to } = renamed;
+    expanded = expanded.map((p) =>
+      p === from || p.startsWith(from + "\\") || p.startsWith(from + "/") ? to + p.slice(from.length) : p
+    );
+  }
+  openFolder(tab.path, { pushHistory: false, clearForward: false, expanded });
 }
 
 async function toggleExpand(node) {
@@ -549,7 +588,7 @@ async function toggleExpand(node) {
 /* ---------- フォルダ移動 ---------- */
 
 async function openFolder(path, options = {}) {
-  const { pushHistory = true, clearForward = true } = options;
+  const { pushHistory = true, clearForward = true, expanded = [] } = options;
   const tab = activeTab();
   if (!tab) return;
 
@@ -564,8 +603,11 @@ async function openFolder(path, options = {}) {
   if (clearForward) {
     tab.forward = [];
   }
+  const nodes = result.entries.map(makeNode);
+  await restoreExpanded(nodes, new Set(expanded));
   tab.path = path;
-  tab.rootNodes = result.entries.map(makeNode);
+  tab.error = null;
+  tab.rootNodes = nodes;
   renderTabBar();
   renderRoot();
   persistSession();
@@ -630,8 +672,12 @@ function persistSession() {
   const data = {
     active_id: activeTabId,
     tabs: tabs.map((t) => {
-      const expanded = [];
-      collectExpandedPaths(t.rootNodes, expanded);
+      let expanded = [];
+      if (t.error) {
+        expanded = t.savedExpanded;
+      } else {
+        collectExpandedPaths(t.rootNodes, expanded);
+      }
       return { id: t.id, path: t.path, view_mode: t.viewMode, expanded_paths: expanded };
     }),
   };
@@ -659,12 +705,8 @@ async function restoreSession() {
       const tab = { id: nextTabId++, path: null, history: [], forward: [], rootNodes: [], viewMode: saved.view_mode || "grid" };
       tabs.push(tab);
       if (saved.path) {
-        const res = await window.pywebview.api.list_dir(saved.path);
-        if (res.ok) {
-          tab.path = saved.path;
-          tab.rootNodes = res.entries.map(makeNode);
-          await restoreExpanded(tab.rootNodes, new Set(saved.expanded_paths || []));
-        }
+        tab.path = saved.path;
+        await loadTab(tab, saved.expanded_paths || []);
       }
     }
     const savedIndex = result.data.tabs.findIndex((t) => t.id === result.data.active_id);
