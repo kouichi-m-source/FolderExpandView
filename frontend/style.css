@@ -25,10 +25,20 @@
 
 body {
   margin: 0;
+  /* 画面の高さに収め、スクロールするのは一覧だけにする */
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   font-family: "Segoe UI", "Yu Gothic UI", sans-serif;
   font-size: 13px;
   color: #2c2c2a;
   background: #ffffff;
+}
+
+#tab-bar,
+#toolbar {
+  flex-shrink: 0;
 }
 
 #toolbar {
@@ -128,7 +138,8 @@ body {
 #content {
   padding: 12px;
   overflow-y: auto;
-  height: calc(100vh - 82px);
+  flex: 1;
+  min-height: 0;
 }
 
 #view-toggle {
@@ -298,15 +309,42 @@ body {
 }
 
 .item.item-connected {
+  --curve: 12px; /* タブと囲いをつなぐカーブの半径 */
   border-radius: 8px 8px 0 0;
   padding-bottom: 10px;
-  margin-bottom: 0;
+  /* 囲いの上の枠線に1px重ねて、タブの下だけ線を消す */
+  margin-bottom: -1px;
   border-bottom: none;
   position: relative;
   z-index: 1;
 }
 
+/* タブの右下から囲いの上辺へ、内側に丸くつなぐ */
+.item.item-connected::after {
+  content: "";
+  position: absolute;
+  left: 100%;
+  bottom: 0;
+  width: var(--curve);
+  height: var(--curve);
+  background: radial-gradient(
+    circle at 100% 0,
+    transparent calc(var(--curve) - 1.5px),
+    var(--frame) calc(var(--curve) - 1px),
+    var(--frame) calc(var(--curve) - 0.25px),
+    var(--fill) var(--curve)
+  );
+  pointer-events: none;
+}
+
+.item.item-connected.selected {
+  outline: 2px solid var(--accent-border);
+  outline-offset: -4px;
+}
+
 .item.item-connected.depth-0 {
+  --frame: var(--depth0-border);
+  --fill: var(--depth0-bg);
   background: var(--depth0-bg);
   border: 1px solid var(--depth0-border);
   border-bottom: none;
@@ -314,6 +352,8 @@ body {
 }
 
 .item.item-connected.depth-1 {
+  --frame: var(--depth1-border);
+  --fill: var(--depth1-bg);
   background: var(--depth1-bg);
   border: 1px solid var(--depth1-border);
   border-bottom: none;
@@ -321,6 +361,8 @@ body {
 }
 
 .item.item-connected.depth-2 {
+  --frame: var(--depth2-border);
+  --fill: var(--depth2-bg);
   background: var(--depth2-bg);
   border: 1px solid var(--depth2-border);
   border-bottom: none;
@@ -336,19 +378,16 @@ body {
 .expand-box.depth-0 {
   background: var(--depth0-bg);
   border: 1px solid var(--depth0-border);
-  border-top: none;
 }
 
 .expand-box.depth-1 {
   background: var(--depth1-bg);
   border: 1px solid var(--depth1-border);
-  border-top: none;
 }
 
 .expand-box.depth-2 {
   background: var(--depth2-bg);
   border: 1px solid var(--depth2-border);
-  border-top: none;
 }
 
 .expand-inner {

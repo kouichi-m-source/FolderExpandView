@@ -3,6 +3,8 @@
   #define AppVersion "0.0.0"
 #endif
 #define MenuKey "Software\Classes\Directory\shell\OpenInExpandView"
+; フォルダの中の何もない所を右クリックしたときのメニュー
+#define BackMenuKey "Software\Classes\Directory\Background\shell\OpenInExpandView"
 
 [Setup]
 AppId={{7B0E5C52-3B0A-4F0C-9C57-2F6B1D9A8E41}
@@ -42,6 +44,9 @@ Name: "{autodesktop}\フォルダブラウザ"; Filename: "{app}\FolderBrowser.e
 Root: HKCU; Subkey: "{#MenuKey}"; ValueType: string; ValueData: "このフォルダを展開ビューで開く"; Flags: uninsdeletekey; Tasks: contextmenu
 Root: HKCU; Subkey: "{#MenuKey}"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\FolderBrowser.exe"; Tasks: contextmenu
 Root: HKCU; Subkey: "{#MenuKey}\command"; ValueType: string; ValueData: """{app}\FolderBrowser.exe"" ""%1"""; Tasks: contextmenu
+Root: HKCU; Subkey: "{#BackMenuKey}"; ValueType: string; ValueData: "このフォルダを展開ビューで開く"; Flags: uninsdeletekey; Tasks: contextmenu
+Root: HKCU; Subkey: "{#BackMenuKey}"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\FolderBrowser.exe"; Tasks: contextmenu
+Root: HKCU; Subkey: "{#BackMenuKey}\command"; ValueType: string; ValueData: """{app}\FolderBrowser.exe"" ""%V"""; Tasks: contextmenu
 
 [Run]
 Filename: "{app}\FolderBrowser.exe"; Description: "フォルダブラウザを起動する"; Flags: nowait postinstall skipifsilent

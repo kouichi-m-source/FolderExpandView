@@ -58,7 +58,9 @@ jobs:
           $dir = "$env:LOCALAPPDATA\Programs\FolderBrowser"
           $key = 'HKCU:\Software\Classes\Directory\shell\OpenInExpandView'
           if (-not (Test-Path "$dir\FolderBrowser.exe")) { throw 'exeがインストールされていません' }
+          $back = 'HKCU:\Software\Classes\Directory\Background\shell\OpenInExpandView'
           (Get-ItemProperty "$key\command").'(default)'
+          (Get-ItemProperty "$back\command").'(default)'
 
           $result = "$env:RUNNER_TEMP\smoke.txt"
           $p = Start-Process "$dir\FolderBrowser.exe" -ArgumentList '--smoke-test', "`"$result`"" -PassThru
@@ -74,7 +76,7 @@ jobs:
           Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
           Start-Sleep 10
           if (Test-Path "$dir\FolderBrowser.exe") { throw 'アンインストールでexeが残っています' }
-          if (Test-Path $key) { throw '右クリックメニューが残っています' }
+          if ((Test-Path $key) -or (Test-Path $back)) { throw '右クリックメニューが残っています' }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

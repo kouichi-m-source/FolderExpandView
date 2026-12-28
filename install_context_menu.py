@@ -6,8 +6,11 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MAIN_PYW = os.path.join(BASE_DIR, "main.pyw")
 
 # 現在のユーザーのみに登録するため、管理者権限は不要
-KEY_PATH = r"Software\Classes\Directory\shell\OpenInExpandView"
-COMMAND_PATH = KEY_PATH + r"\command"
+# (登録先, 開くフォルダを受け取る引数)
+MENUS = [
+    (r"Software\Classes\Directory\shell\OpenInExpandView", "%1"),  # フォルダを右クリック
+    (r"Software\Classes\Directory\Background\shell\OpenInExpandView", "%V"),  # 中の余白を右クリック
+]
 MENU_LABEL = "このフォルダを展開ビューで開く"
 
 
@@ -20,25 +23,29 @@ def get_pythonw():
 
 def install():
     pythonw = get_pythonw()
-    command = f'"{pythonw}" "{MAIN_PYW}" "%1"'
+    for key_path, arg in MENUS:
+        command = f'"{pythonw}" "{MAIN_PYW}" "{arg}"'
 
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, KEY_PATH) as key:
-        winreg.SetValueEx(key, "", 0, winreg.REG_SZ, MENU_LABEL)
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as key:
+            winreg.SetValueEx(key, "", 0, winreg.REG_SZ, MENU_LABEL)
 
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, COMMAND_PATH) as key:
-        winreg.SetValueEx(key, "", 0, winreg.REG_SZ, command)
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path + r"\command") as key:
+            winreg.SetValueEx(key, "", 0, winreg.REG_SZ, command)
+        print(f"登録内容: {command}")
 
     print("登録しました。エクスプローラーでフォルダを右クリックして確認してください。")
-    print(f"登録内容: {command}")
 
 
 def uninstall():
-    try:
-        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, COMMAND_PATH)
-        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, KEY_PATH)
-        print("削除しました。")
-    except FileNotFoundError:
-        print("登録されていません。")
+    removed = False
+    for key_path, _ in MENUS:
+        try:
+            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key_path + r"\command")
+            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key_path)
+            removed = True
+        except FileNotFoundError:
+            pass
+    print("削除しました。" if removed else "登録されていません。")
 
 
 if __name__ == "__main__":
