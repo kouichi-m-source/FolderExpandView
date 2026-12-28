@@ -14,6 +14,7 @@ def session_file(tmp_path, monkeypatch):
     path = tmp_path / "session" / "session.json"
     path.parent.mkdir()
     monkeypatch.setattr(state, "SESSION_FILE", str(path))
+    monkeypatch.setattr(state, "OLD_SESSION_FILE", str(tmp_path / "old-session.json"))
     return path
 
 

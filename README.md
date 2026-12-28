@@ -14,28 +14,25 @@
 展開は大アイコン表示と詳細表示のどちらでも使え、状態は共通です。
 ウィンドウを複数開いた場合、タブが保存されるのは最初に開いたウィンドウだけです。
 
-## 使い方
+## インストール
 
-Python を入れた Windows で、このフォルダを開いて実行します。
+1. [Releases](https://github.com/kouichi-m-source/folder-browser/releases) から `FolderBrowserSetup.exe` をダウンロードします。
+2. ダブルクリックして、画面の案内に沿って進めます。Python は要りません。管理者権限も要りません。
 
-```
-pip install -r requirements.txt
-```
+署名をしていないため、「Windows によって PC が保護されました」と出ることがあります。
+その場合は「詳細情報」→「実行」を選びます。
 
-そのあと `main.pyw` をダブルクリックします。
+画面の表示に WebView2 ランタイムを使います。Windows 11 には最初から入っています。
+入っていない PC では、インストール時に案内が出ます。
 
-### エクスプローラーの右クリックから開く
+「このフォルダを展開ビューで開く」(フォルダの右クリックメニュー)は、
+インストール時のチェックで登録します。Windows 11 では「その他のオプションを確認」の中に出ます。
 
-```
-python install_context_menu.py
-```
-
-フォルダを右クリックすると「このフォルダを展開ビューで開く」が出ます
-(Windows 11 では「その他のオプションを確認」の中)。
-やめるときは `python install_context_menu.py uninstall` を実行します。
-アプリのフォルダを移動した場合は、もう一度登録してください。
+アンインストールは、Windows の「設定」→「アプリ」から行います。
 
 ## 保存されるファイル
+
+保存先は `%LOCALAPPDATA%\FolderBrowser` です。アンインストールしても残ります。
 
 | ファイル | 中身 |
 |---|---|
@@ -43,7 +40,16 @@ python install_context_menu.py
 | `error.log` | 起動に失敗したときの内容 |
 | `session.lock` | ウィンドウを複数開いたときの目印(中身は空) |
 
-どちらもフォルダのパス(ユーザー名を含むことがあります)が入るので、人に渡すときは除いてください。
+フォルダのパス(ユーザー名を含むことがあります)が入るので、人に渡すときは注意してください。
+
+## ソースコードから動かす
+
+```
+pip install -r requirements.txt
+```
+
+そのあと `main.pyw` をダブルクリックします。右クリックメニューは
+`python install_context_menu.py` で登録、`python install_context_menu.py uninstall` で解除します。
 
 ## ライセンス
 

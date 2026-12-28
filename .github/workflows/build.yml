@@ -1,0 +1,101 @@
+name: Build installer
+
+on:
+  push:
+    tags:
+      - 'v*'
+      - 'V*'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-build.txt
+
+      - name: Build app
+        run: >
+          pyinstaller --noconfirm --onedir --windowed
+          --name FolderBrowser
+          --icon icon.ico
+          --add-data "frontend;frontend"
+          --copy-metadata pywebview
+          --copy-metadata Pillow
+          --copy-metadata opencv-python
+          --copy-metadata Send2Trash
+          main.pyw
+
+      - name: Check that no personal files are included
+        shell: pwsh
+        run: |
+          $bad = Get-ChildItem dist -Recurse -Include session.json, error.log, session.lock, .env
+          if ($bad) { $bad.FullName; exit 1 }
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME -replace '^[vV]', '' } else { '0.0.0' }
+          & $iscc "/DAppVersion=$version" installer\FolderBrowser.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Install, start, and uninstall
+        shell: pwsh
+        run: |
+          Start-Process dist\FolderBrowserSetup.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+          $dir = "$env:LOCALAPPDATA\Programs\FolderBrowser"
+          $key = 'HKCU:\Software\Classes\Directory\shell\OpenInExpandView'
+          if (-not (Test-Path "$dir\FolderBrowser.exe")) { throw 'exeがインストールされていません' }
+          (Get-ItemProperty "$key\command").'(default)'
+
+          $result = "$env:RUNNER_TEMP\smoke.txt"
+          $p = Start-Process "$dir\FolderBrowser.exe" -ArgumentList '--smoke-test', "`"$result`"" -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw '起動テストが終わりません' }
+          if (-not (Test-Path $result)) {
+            Get-Content "$env:LOCALAPPDATA\FolderBrowser\error.log" -ErrorAction SilentlyContinue
+            throw '起動テストの結果がありません'
+          }
+          $text = Get-Content $result -Raw
+          $text
+          if ($text -ne 'OK') { throw '起動テストに失敗しました' }
+
+          Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          Start-Sleep 10
+          if (Test-Path "$dir\FolderBrowser.exe") { throw 'アンインストールでexeが残っています' }
+          if (Test-Path $key) { throw '右クリックメニューが残っています' }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: FolderBrowserSetup
+          path: dist/FolderBrowserSetup.exe
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write  # Releases へ添付するために必要(このジョブだけ)
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: FolderBrowserSetup
+          path: dist
+
+      - name: Create release
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: dist/FolderBrowserSetup.exe
+          generate_release_notes: true

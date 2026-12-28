@@ -2,7 +2,18 @@ import json
 import os
 import threading
 
-SESSION_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "session.json")
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def data_dir() -> str:
+    """セッションやエラーログの保存先。Windowsでは %LOCALAPPDATA%\\FolderBrowser"""
+    base = os.environ.get("LOCALAPPDATA")
+    return os.path.join(base, "FolderBrowser") if base else APP_DIR
+
+
+SESSION_FILE = os.path.join(data_dir(), "session.json")
+# 以前の版はアプリと同じ場所に保存していた。新しい保存先にまだ無いときだけ読む
+OLD_SESSION_FILE = os.path.join(APP_DIR, "session.json")
 
 _save_lock = threading.Lock()
 
@@ -14,6 +25,7 @@ def acquire():
     """
     path = os.path.join(os.path.dirname(SESSION_FILE), "session.lock")
     try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         f = open(path, "a")
     except OSError:
         return None
@@ -33,10 +45,11 @@ def acquire():
 
 def load():
     """保存済みセッションを読み込む。無ければNoneを返す"""
-    if not os.path.exists(SESSION_FILE):
+    path = SESSION_FILE if os.path.exists(SESSION_FILE) else OLD_SESSION_FILE
+    if not os.path.exists(path):
         return None
     try:
-        with open(SESSION_FILE, "r", encoding="utf-8") as f:
+        with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
     except (OSError, json.JSONDecodeError):
         return None
@@ -47,6 +60,7 @@ def save(data):
     tmp = SESSION_FILE + ".tmp"
     try:
         with _save_lock:
+            os.makedirs(os.path.dirname(SESSION_FILE), exist_ok=True)
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)
             os.replace(tmp, SESSION_FILE)
