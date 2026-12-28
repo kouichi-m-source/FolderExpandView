@@ -68,3 +68,10 @@ def test_only_first_window_saves_session(session_file):
     assert not second.save_session({"tabs": []})["ok"]
     assert second.load_session()["data"] == {"tabs": [1]}
     assert not os.path.exists(str(session_file) + ".tmp")
+
+
+def test_old_session_is_read_until_new_one_exists(api, session_file, tmp_path):
+    (tmp_path / "old-session.json").write_text('{"tabs": [1]}', encoding="utf-8")
+    assert api.load_session()["data"] == {"tabs": [1]}
+    api.save_session({"tabs": [2]})
+    assert api.load_session()["data"] == {"tabs": [2]}
