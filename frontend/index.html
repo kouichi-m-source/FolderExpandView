@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>フォルダブラウザ</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="tab-bar">
+    <button id="btn-new-tab" title="新しいタブ">＋</button>
+  </div>
+
+  <div id="toolbar">
+    <button id="btn-back" title="戻る">◀</button>
+    <button id="btn-forward" title="進む">▶</button>
+    <button id="btn-up" title="ひとつ上のフォルダへ">▲</button>
+    <button id="btn-open" title="フォルダを開く">フォルダを開く</button>
+    <div id="path-bar"></div>
+    <div id="view-toggle">
+      <button id="btn-view-grid" class="view-btn active" title="大アイコン">大アイコン</button>
+      <button id="btn-view-detail" class="view-btn" title="詳細">詳細</button>
+    </div>
+  </div>
+
+  <div id="content">
+    <div id="grid"></div>
+  </div>
+
+  <div id="context-menu"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# 版を固定しています。更新するときは動作を確認してから反映してください。
+pywebview==6.2.1
+Pillow==13.0.0
+opencv-python==5.1.0.95
+Send2Trash==2.2.0
+pywin32==312; sys_platform == "win32"

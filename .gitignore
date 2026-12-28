@@ -1,0 +1,10 @@
+# 開いていたフォルダのパス(ユーザー名を含む)が入るため、公開しない
+session.json
+session.json.*
+session.lock
+error.log
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+dist/
