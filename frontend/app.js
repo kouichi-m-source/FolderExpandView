@@ -543,6 +543,7 @@ function createGridItem(node, depth) {
   item.className = "item" + (expanded ? " item-connected " + depthClass : "");
   item.appendChild(makeIcon(node, "icon"));
   item.appendChild(makeName(node));
+  if (expanded) item.appendChild(makeTabRamp());
   setupItem(item, node);
   wrap.appendChild(item);
 
@@ -560,6 +561,24 @@ function createGridItem(node, depth) {
   }
 
   return wrap;
+}
+
+/* 展開中の親フォルダのタブから囲いの上辺へ下りる、S字のつなぎ */
+function makeTabRamp() {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "tab-ramp");
+  svg.setAttribute("viewBox", "0 0 100 100");
+  svg.setAttribute("preserveAspectRatio", "none");
+  // 塗りは下に少しはみ出させて、ランプの下にある囲いの枠線を隠す
+  const fill = document.createElementNS(ns, "path");
+  fill.setAttribute("class", "tab-ramp-fill");
+  fill.setAttribute("d", "M0,0 C50,0 50,100 100,100 L100,104 L0,104 Z");
+  const line = document.createElementNS(ns, "path");
+  line.setAttribute("class", "tab-ramp-line");
+  line.setAttribute("d", "M0,0 C50,0 50,100 100,100");
+  svg.append(fill, line);
+  return svg;
 }
 
 function renderNodesGrid(nodes, container, depth) {

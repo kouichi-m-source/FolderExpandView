@@ -488,14 +488,13 @@ body {
   /* 展開中の親フォルダは、アイコンを半分にして横並びの小さいタブにする */
   --small-icon: max(16px, calc(var(--icon-size) / 2));
   --tab-height: calc(var(--small-icon) + 16px);
-  --curve: calc(var(--tab-height) * 0.8); /* タブと囲いをつなぐカーブの半径 */
   flex-direction: row;
   gap: 6px;
   width: fit-content;
   max-width: 260px;
   height: var(--tab-height);
-  padding: 0 10px;
-  border-radius: 8px 8px 0 0;
+  padding: 0 0 0 14px;
+  border-radius: 20px 0 0 0; /* 右側はランプ(.tab-ramp)につながる */
   /* 囲いの上の枠線に1px重ねて、タブの下だけ線を消す */
   margin-bottom: -1px;
   border-bottom: none;
@@ -503,7 +502,6 @@ body {
   z-index: 1;
 }
 
-/* タブの右下から囲いの上辺へ、内側に丸くつなぐ */
 .item.item-connected .icon {
   flex-shrink: 0;
   width: var(--small-icon);
@@ -519,21 +517,25 @@ body {
   text-overflow: ellipsis;
 }
 
-.item.item-connected::after {
-  content: "";
+.tab-ramp {
   position: absolute;
   left: 100%;
-  bottom: 0;
-  width: var(--curve);
-  height: var(--curve);
-  background: radial-gradient(
-    circle at 100% 0,
-    transparent calc(var(--curve) - 1.5px),
-    var(--frame) calc(var(--curve) - 1px),
-    var(--frame) calc(var(--curve) - 0.25px),
-    var(--fill) var(--curve)
-  );
+  top: -0.5px; /* 線の中心をタブの上の枠線に合わせる */
+  width: calc(var(--tab-height) * 3.5);
+  height: calc(var(--tab-height) - 1px); /* 下端は囲いの上の枠線の中心 */
+  overflow: visible;
   pointer-events: none;
+}
+
+.tab-ramp-fill {
+  fill: var(--fill);
+}
+
+.tab-ramp-line {
+  fill: none;
+  stroke: var(--frame);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
 }
 
 .item.item-connected.selected {
@@ -546,6 +548,7 @@ body {
   --fill: var(--depth0-bg);
   background: var(--depth0-bg);
   border: 1px solid var(--depth0-border);
+  border-right: none;
   border-bottom: none;
   color: var(--depth0-text);
 }
@@ -555,6 +558,7 @@ body {
   --fill: var(--depth1-bg);
   background: var(--depth1-bg);
   border: 1px solid var(--depth1-border);
+  border-right: none;
   border-bottom: none;
   color: var(--depth1-text);
 }
@@ -564,12 +568,13 @@ body {
   --fill: var(--depth2-bg);
   background: var(--depth2-bg);
   border: 1px solid var(--depth2-border);
+  border-right: none;
   border-bottom: none;
   color: var(--depth2-text);
 }
 
 .expand-box {
-  border-radius: 0 10px 10px 10px;
+  border-radius: 0 24px 24px 24px;
   padding: 10px;
   margin-top: 0;
 }
@@ -612,7 +617,7 @@ body {
 
 .row.row-connected {
   border-bottom: none;
-  border-radius: 8px 8px 0 0;
+  border-radius: 16px 16px 0 0;
 }
 
 .row.row-connected::after {
@@ -622,9 +627,9 @@ body {
 
 .detail-box {
   flex-shrink: 0;
-  padding: 0 6px 8px 10px;
+  padding: 0 6px 10px 10px;
   margin-bottom: 4px;
-  border-radius: 0 0 8px 8px;
+  border-radius: 0 0 16px 16px;
 }
 
 /* 右側の余白の分だけ日時の列を狭めて、列の位置を上の行とそろえる */
