@@ -75,3 +75,27 @@ def test_old_session_is_read_until_new_one_exists(api, session_file, tmp_path):
     assert api.load_session()["data"] == {"tabs": [1]}
     api.save_session({"tabs": [2]})
     assert api.load_session()["data"] == {"tabs": [2]}
+
+
+def test_list_dir_has_type_and_mtime(api, work):
+    (work / "a.txt").write_text("x")
+    (work / "d").mkdir()
+    entries = api.list_dir(str(work))["entries"]
+    assert [e["name"] for e in entries] == ["d", "a.txt"]
+    assert all(e["type"] and e["mtime"] > 0 for e in entries)
+
+
+def test_subfolders_skip_files_and_dot_folders(api, work):
+    for name in ("b", "A", ".hidden"):
+        (work / name).mkdir()
+    (work / "f.txt").write_text("x")
+    assert [f["name"] for f in api.list_subfolders(str(work))["folders"]] == ["A", "b"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windowsのアイコン取得")
+def test_windows_icons_and_places(api, work):
+    (work / "a.txt").write_text("x")
+    for path in (str(work), str(work / "a.txt")):
+        assert api.get_icon(path, 48)["ok"]
+    places = api.list_places()
+    assert places["folders"] and places["drives"]

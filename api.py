@@ -5,6 +5,7 @@ import subprocess
 import sys
 
 import state
+import winshell
 
 
 # 拡張子ごとにどのアイコン種別として扱うかの簡易分類
@@ -89,6 +90,8 @@ class Api:
                         "path": entry.path,
                         "is_dir": is_dir,
                         "kind": classify(entry.path, is_dir),
+                        "type": winshell.type_name(entry.name, is_dir),
+                        "mtime": stat.st_mtime,
                         "size": None if is_dir else stat.st_size,
                         "modified": datetime.datetime.fromtimestamp(
                             stat.st_mtime
@@ -102,6 +105,50 @@ class Api:
         except PermissionError:
             return {"ok": False, "error": "アクセス権限がありません"}
         except OSError as e:
+            return {"ok": False, "error": str(e)}
+
+    def list_places(self):
+        """サイドバーの項目(よく使うフォルダとドライブ)を返す"""
+        return {
+            "folders": [{"key": k, "name": n, "path": p} for k, n, p in winshell.known_folders()],
+            "drives": [{"name": n, "path": p} for n, p in winshell.drives()],
+        }
+
+    def list_subfolders(self, path: str):
+        """サイドバーの木構造用。隠しフォルダを除いたサブフォルダを返す"""
+        folders = []
+        try:
+            with os.scandir(path) as it:
+                for entry in it:
+                    try:
+                        if not entry.is_dir():
+                            continue
+                        # Windowsの隠し属性(2)とシステム属性(4)
+                        attributes = getattr(entry.stat(follow_symlinks=False), "st_file_attributes", 0)
+                        if attributes & 6 or entry.name.startswith("."):
+                            continue
+                    except OSError:
+                        continue
+                    folders.append({"name": entry.name, "path": entry.path})
+        except OSError as e:
+            return {"ok": False, "error": str(e)}
+        folders.sort(key=lambda f: f["name"].lower())
+        return {"ok": True, "folders": folders}
+
+    def get_icon(self, path: str, size: int = 96):
+        """エクスプローラーと同じアイコンをbase64 PNGとして返す"""
+        import base64
+        import io
+
+        try:
+            image = winshell.icon_image(path, size)
+            if image is None:
+                return {"ok": False}
+            buf = io.BytesIO()
+            image.save(buf, format="PNG")
+            data = base64.b64encode(buf.getvalue()).decode("ascii")
+            return {"ok": True, "data": f"data:image/png;base64,{data}"}
+        except Exception as e:  # アイコンが取れなくても一覧は使えるようにする
             return {"ok": False, "error": str(e)}
 
     def open_path(self, path: str):
