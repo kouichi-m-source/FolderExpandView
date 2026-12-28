@@ -10,23 +10,40 @@
     <button id="btn-new-tab" title="新しいタブ">＋</button>
   </div>
 
-  <div id="toolbar">
-    <button id="btn-back" title="戻る">◀</button>
-    <button id="btn-forward" title="進む">▶</button>
-    <button id="btn-up" title="ひとつ上のフォルダへ">▲</button>
-    <button id="btn-open" title="フォルダを開く">フォルダを開く</button>
-    <div id="path-bar"></div>
-    <div id="view-toggle">
-      <button id="btn-view-grid" class="view-btn active" title="大アイコン">大アイコン</button>
-      <button id="btn-view-detail" class="view-btn" title="詳細">詳細</button>
+  <div id="nav-bar">
+    <button id="btn-back" class="tool" data-icon="back" title="戻る (Alt+←)"></button>
+    <button id="btn-forward" class="tool" data-icon="forward" title="進む (Alt+→)"></button>
+    <button id="btn-up" class="tool" data-icon="up" title="ひとつ上のフォルダへ (Alt+↑)"></button>
+    <button id="btn-refresh" class="tool" data-icon="refresh" title="最新の情報に更新 (F5)"></button>
+    <div id="path-bar" title="クリックするとパスを入力できます"></div>
+    <button id="btn-open" class="tool" data-icon="open" title="フォルダを開く">フォルダを開く</button>
+  </div>
+
+  <div id="command-bar">
+    <button id="btn-new-folder" class="tool" data-icon="newfolder" title="新しいフォルダー (Ctrl+Shift+N)">新規フォルダー</button>
+    <span class="bar-sep"></span>
+    <button id="btn-cut" class="tool" data-icon="cut" title="切り取り (Ctrl+X)"></button>
+    <button id="btn-copy" class="tool" data-icon="copy" title="コピー (Ctrl+C)"></button>
+    <button id="btn-paste" class="tool" data-icon="paste" title="貼り付け (Ctrl+V)"></button>
+    <button id="btn-rename" class="tool" data-icon="rename" title="名前の変更 (F2)"></button>
+    <button id="btn-delete" class="tool" data-icon="trash" title="削除 (Delete)"></button>
+    <span class="bar-sep"></span>
+    <button id="btn-sort" class="tool" data-icon="sort">並べ替え</button>
+    <span class="bar-space"></span>
+    <button id="btn-view-grid" class="tool view-btn" data-icon="grid" title="大アイコン">大アイコン</button>
+    <button id="btn-view-detail" class="tool view-btn" data-icon="list" title="詳細">詳細</button>
+  </div>
+
+  <div id="main">
+    <nav id="sidebar"></nav>
+    <div id="content">
+      <div id="grid"></div>
     </div>
   </div>
 
-  <div id="content">
-    <div id="grid"></div>
-  </div>
-
+  <div id="status-bar"></div>
   <div id="context-menu"></div>
+  <div id="rubber-band"></div>
 
   <script src="app.js"></script>
 </body>

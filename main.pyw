@@ -38,6 +38,8 @@ def smoke_test(result_path: str):
                 png = os.path.join(tmp, "a.png")
                 Image.new("RGB", (10, 10)).save(png)
                 assert Api().get_thumbnail(png)["ok"], "サムネイルを作れません"
+                assert Api().get_icon(png)["ok"], "アイコンを取得できません"
+                assert Api().list_places()["drives"], "ドライブを取得できません"
             assert window.events.loaded.wait(60), "画面を読み込めません"
             # 画面からPythonを呼べるところまで確かめる
             for _ in range(60):
