@@ -7,19 +7,19 @@
 #define BackMenuKey "Software\Classes\Directory\Background\shell\OpenInExpandView"
 
 [Setup]
-AppId={{7B0E5C52-3B0A-4F0C-9C57-2F6B1D9A8E41}
-AppName=フォルダブラウザ
+AppId={{E2D8CFBC-230F-48C7-911E-202B9727AC93}
+AppName=フォルダ展開ビュー
 AppVersion={#AppVersion}
 AppPublisher=kouichi.miyazaki
 ; ユーザーごとのインストール(管理者権限なし)
 PrivilegesRequired=lowest
-DefaultDirName={autopf}\FolderBrowser
+DefaultDirName={autopf}\FolderExpandView
 DisableProgramGroupPage=yes
-UninstallDisplayIcon={app}\FolderBrowser.exe
+UninstallDisplayIcon={app}\FolderExpandView.exe
 SetupIconFile=..\icon.ico
 LicenseFile=..\LICENSE
 OutputDir=..\dist
-OutputBaseFilename=FolderBrowserSetup
+OutputBaseFilename=FolderExpandViewSetup
 Compression=lzma2
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
@@ -34,22 +34,22 @@ Name: "contextmenu"; Description: "フォルダの右クリックメニューに
 Name: "desktopicon"; Description: "デスクトップにアイコンを作成する"; Flags: unchecked
 
 [Files]
-Source: "..\dist\FolderBrowser\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\FolderExpandView\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\フォルダブラウザ"; Filename: "{app}\FolderBrowser.exe"
-Name: "{autodesktop}\フォルダブラウザ"; Filename: "{app}\FolderBrowser.exe"; Tasks: desktopicon
+Name: "{autoprograms}\フォルダ展開ビュー"; Filename: "{app}\FolderExpandView.exe"
+Name: "{autodesktop}\フォルダ展開ビュー"; Filename: "{app}\FolderExpandView.exe"; Tasks: desktopicon
 
 [Registry]
 Root: HKCU; Subkey: "{#MenuKey}"; ValueType: string; ValueData: "このフォルダを展開ビューで開く"; Flags: uninsdeletekey; Tasks: contextmenu
-Root: HKCU; Subkey: "{#MenuKey}"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\FolderBrowser.exe"; Tasks: contextmenu
-Root: HKCU; Subkey: "{#MenuKey}\command"; ValueType: string; ValueData: """{app}\FolderBrowser.exe"" ""%1"""; Tasks: contextmenu
+Root: HKCU; Subkey: "{#MenuKey}"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\FolderExpandView.exe"; Tasks: contextmenu
+Root: HKCU; Subkey: "{#MenuKey}\command"; ValueType: string; ValueData: """{app}\FolderExpandView.exe"" ""%1"""; Tasks: contextmenu
 Root: HKCU; Subkey: "{#BackMenuKey}"; ValueType: string; ValueData: "このフォルダを展開ビューで開く"; Flags: uninsdeletekey; Tasks: contextmenu
-Root: HKCU; Subkey: "{#BackMenuKey}"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\FolderBrowser.exe"; Tasks: contextmenu
-Root: HKCU; Subkey: "{#BackMenuKey}\command"; ValueType: string; ValueData: """{app}\FolderBrowser.exe"" ""%V"""; Tasks: contextmenu
+Root: HKCU; Subkey: "{#BackMenuKey}"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\FolderExpandView.exe"; Tasks: contextmenu
+Root: HKCU; Subkey: "{#BackMenuKey}\command"; ValueType: string; ValueData: """{app}\FolderExpandView.exe"" ""%V"""; Tasks: contextmenu
 
 [Run]
-Filename: "{app}\FolderBrowser.exe"; Description: "フォルダブラウザを起動する"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\FolderExpandView.exe"; Description: "フォルダ展開ビューを起動する"; Flags: nowait postinstall skipifsilent
 
 [Code]
 function HasWebView2(): Boolean;
