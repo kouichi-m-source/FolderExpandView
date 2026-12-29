@@ -5,6 +5,7 @@ import traceback
 
 import webview
 
+import drop
 import state
 from api import Api
 
@@ -67,7 +68,7 @@ def main():
     title = "フォルダブラウザ"
     if not api.can_save:
         title += "(このウィンドウのタブは保存されません)"
-    webview.create_window(
+    window = webview.create_window(
         title,
         os.path.join(FRONTEND_DIR, "index.html"),
         js_api=api,
@@ -75,6 +76,7 @@ def main():
         height=680,
         min_size=(600, 400),
     )
+    drop.bind(window)
     webview.start()
 
 

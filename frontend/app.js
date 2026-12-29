@@ -514,8 +514,10 @@ function dropMode(e, dest) {
 }
 
 function setupDropTarget(el, dest) {
+  el.dataset.dropDir = dest;
   const allowed = () => dragged.length && !dragged.some((p) => isSameOrInside(dest, p));
   el.addEventListener("dragover", (e) => {
+    if (!dragged.length) return; // アプリの外からのドラッグは、document側で扱う
     e.stopPropagation();
     if (!allowed()) return;
     e.preventDefault();
@@ -524,6 +526,7 @@ function setupDropTarget(el, dest) {
   });
   el.addEventListener("dragleave", () => el.classList.remove("drop-target"));
   el.addEventListener("drop", async (e) => {
+    if (!dragged.length) return;
     e.preventDefault();
     e.stopPropagation();
     el.classList.remove("drop-target");
@@ -535,9 +538,74 @@ function setupDropTarget(el, dest) {
   });
 }
 
-// アプリの外からドロップされたファイルを、画面が開いてしまわないようにする
-document.addEventListener("dragover", (e) => e.preventDefault());
-document.addEventListener("drop", (e) => e.preventDefault());
+/* アプリの外(エクスプローラーやデスクトップ)からのドロップ */
+
+let externalDrop = null; // { dest, ctrlKey, shiftKey } パスはPython側から届く
+let externalTarget = null; // 行き先として色を付けている要素
+
+function isExternalDrag(e) {
+  return !dragged.length && e.dataTransfer.types.includes("Files");
+}
+
+// フォルダや囲いの上ならそのフォルダ、一覧の余白なら開いているフォルダ
+function externalDest(target) {
+  const el = target.closest("[data-drop-dir]");
+  if (el) return { el, dest: el.dataset.dropDir };
+  const tab = activeTab();
+  return content.contains(target) && tab && tab.path && !tab.error ? { el: null, dest: tab.path } : null;
+}
+
+function clearExternalHint() {
+  if (externalTarget) externalTarget.classList.remove("drop-target");
+  externalTarget = null;
+  updateStatus();
+}
+
+// 画面がファイルを開いてしまわないように、外からのドラッグはすべてここで止める
+document.addEventListener("dragover", (e) => {
+  e.preventDefault();
+  if (!isExternalDrag(e)) return;
+  const found = externalDest(e.target);
+  clearExternalHint();
+  // 「移動」を返すと、ドラッグ元がこちらの処理より先に元のファイルを消すことがある。
+  // 常に「コピー」を返し、移動はこのアプリが行う
+  e.dataTransfer.dropEffect = found ? "copy" : "none";
+  if (!found) return;
+  externalTarget = found.el;
+  if (externalTarget) externalTarget.classList.add("drop-target");
+  const how = e.ctrlKey ? "コピー" : e.shiftKey ? "移動" : "移動(別のドライブからはコピー)";
+  statusBar.textContent = `「${baseName(found.dest)}」へ${how}　|　Ctrl: コピー　Shift: 移動`;
+});
+
+document.addEventListener("dragleave", (e) => {
+  if (!e.relatedTarget && !dragged.length) clearExternalHint();
+});
+
+document.addEventListener("drop", (e) => {
+  e.preventDefault();
+  if (!isExternalDrag(e)) return;
+  const found = externalDest(e.target);
+  externalDrop = found && { dest: found.dest, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey };
+  clearExternalHint();
+});
+
+// Python(drop.py)から呼ばれる。pathsがnullなら、場所の分からないものが含まれていた
+async function receiveDrop(paths) {
+  const drop = externalDrop;
+  externalDrop = null;
+  if (!drop) return;
+  if (!paths) {
+    alert("ドロップされたものの場所が分からないため、何もしませんでした");
+    return;
+  }
+  if (paths.some((p) => isSameOrInside(drop.dest, p))) {
+    alert("フォルダを自分自身の中には入れられません");
+    return;
+  }
+  const sameDrive = paths.every((p) => driveOf(p) === driveOf(drop.dest));
+  const mode = drop.ctrlKey ? "copy" : drop.shiftKey || sameDrive ? "cut" : "copy";
+  await transfer(paths, drop.dest, mode);
+}
 
 // 余白へのドロップは、今開いているフォルダが対象
 content.addEventListener("dragover", (e) => {
