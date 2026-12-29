@@ -6,9 +6,9 @@ APP_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 def data_dir() -> str:
-    """セッションやエラーログの保存先。Windowsでは %LOCALAPPDATA%\\FolderBrowser"""
+    """セッションやエラーログの保存先。Windowsでは %LOCALAPPDATA%\\FolderExpandView"""
     base = os.environ.get("LOCALAPPDATA")
-    return os.path.join(base, "FolderBrowser") if base else APP_DIR
+    return os.path.join(base, "FolderExpandView") if base else APP_DIR
 
 
 SESSION_FILE = os.path.join(data_dir(), "session.json")

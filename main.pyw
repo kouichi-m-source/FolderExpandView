@@ -65,7 +65,7 @@ def main():
     # Explorerの右クリックメニュー等からフォルダパスが渡された場合に受け取る
     startup_path = clean_path(sys.argv[1]) if len(sys.argv) > 1 else None
     api = Api(startup_path=startup_path)
-    title = "フォルダブラウザ"
+    title = "フォルダ展開ビュー"
     if not api.can_save:
         title += "(このウィンドウのタブは保存されません)"
     window = webview.create_window(

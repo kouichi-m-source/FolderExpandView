@@ -1,4 +1,4 @@
-# フォルダブラウザ
+# フォルダ展開ビュー
 
 特定のフォルダを見るための、Windows 用のファイルブラウザです。
 ふつうのエクスプローラーと違い、今の一覧を表示したまま、子フォルダの中身をその場に展開して並べられます。
@@ -44,7 +44,7 @@
 
 ## インストール
 
-1. [Releases](https://github.com/kouichi-m-source/folder-browser/releases) から `FolderBrowserSetup.exe` をダウンロードします。
+1. [Releases](https://github.com/kouichi-m-source/FolderExpandView/releases) から `FolderExpandViewSetup.exe` をダウンロードします。
 2. ダブルクリックして、画面の案内に沿って進めます。Python は要りません。管理者権限も要りません。
 
 署名をしていないため、「Windows によって PC が保護されました」と出ることがあります。
@@ -60,7 +60,7 @@
 
 ## 保存されるファイル
 
-保存先は `%LOCALAPPDATA%\FolderBrowser` です。アンインストールしても残ります。
+保存先は `%LOCALAPPDATA%\FolderExpandView` です。アンインストールしても残ります。
 
 | ファイル | 中身 |
 |---|---|

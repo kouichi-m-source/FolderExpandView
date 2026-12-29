@@ -27,7 +27,7 @@ jobs:
       - name: Build app
         run: >
           pyinstaller --noconfirm --onedir --windowed
-          --name FolderBrowser
+          --name FolderExpandView
           --icon icon.ico
           --add-data "frontend;frontend"
           --copy-metadata pywebview
@@ -48,25 +48,25 @@ jobs:
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
           $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME -replace '^[vV]', '' } else { '0.0.0' }
-          & $iscc "/DAppVersion=$version" installer\FolderBrowser.iss
+          & $iscc "/DAppVersion=$version" installer\FolderExpandView.iss
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Install, start, and uninstall
         shell: pwsh
         run: |
-          Start-Process dist\FolderBrowserSetup.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
-          $dir = "$env:LOCALAPPDATA\Programs\FolderBrowser"
+          Start-Process dist\FolderExpandViewSetup.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+          $dir = "$env:LOCALAPPDATA\Programs\FolderExpandView"
           $key = 'HKCU:\Software\Classes\Directory\shell\OpenInExpandView'
-          if (-not (Test-Path "$dir\FolderBrowser.exe")) { throw 'exeがインストールされていません' }
+          if (-not (Test-Path "$dir\FolderExpandView.exe")) { throw 'exeがインストールされていません' }
           $back = 'HKCU:\Software\Classes\Directory\Background\shell\OpenInExpandView'
           (Get-ItemProperty "$key\command").'(default)'
           (Get-ItemProperty "$back\command").'(default)'
 
           $result = "$env:RUNNER_TEMP\smoke.txt"
-          $p = Start-Process "$dir\FolderBrowser.exe" -ArgumentList '--smoke-test', "`"$result`"" -PassThru
+          $p = Start-Process "$dir\FolderExpandView.exe" -ArgumentList '--smoke-test', "`"$result`"" -PassThru
           if (-not $p.WaitForExit(180000)) { $p.Kill(); throw '起動テストが終わりません' }
           if (-not (Test-Path $result)) {
-            Get-Content "$env:LOCALAPPDATA\FolderBrowser\error.log" -ErrorAction SilentlyContinue
+            Get-Content "$env:LOCALAPPDATA\FolderExpandView\error.log" -ErrorAction SilentlyContinue
             throw '起動テストの結果がありません'
           }
           $text = Get-Content $result -Raw
@@ -75,13 +75,13 @@ jobs:
 
           Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
           Start-Sleep 10
-          if (Test-Path "$dir\FolderBrowser.exe") { throw 'アンインストールでexeが残っています' }
+          if (Test-Path "$dir\FolderExpandView.exe") { throw 'アンインストールでexeが残っています' }
           if ((Test-Path $key) -or (Test-Path $back)) { throw '右クリックメニューが残っています' }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: FolderBrowserSetup
-          path: dist/FolderBrowserSetup.exe
+          name: FolderExpandViewSetup
+          path: dist/FolderExpandViewSetup.exe
 
   release:
     if: github.ref_type == 'tag'
@@ -92,12 +92,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: FolderBrowserSetup
+          name: FolderExpandViewSetup
           path: dist
 
       - name: Create release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           tag_name: ${{ github.ref_name }}
-          files: dist/FolderBrowserSetup.exe
+          files: dist/FolderExpandViewSetup.exe
           generate_release_notes: true
