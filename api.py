@@ -247,6 +247,20 @@ class Api:
                 return candidate
             i += 1
 
+    def set_clipboard(self, paths, mode: str):
+        """コピー・切り取りしたファイルを、Windowsのクリップボードに置く"""
+        try:
+            winshell.set_file_clipboard(paths, mode)
+            return {"ok": True}
+        except Exception as e:  # pywintypes.errorなどOSError以外も出る
+            return {"ok": False, "error": str(e)}
+
+    def get_clipboard(self):
+        try:
+            return {"ok": True, **winshell.get_file_clipboard()}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
     def paste_item(self, src: str, dest_dir: str, mode: str):
         """コピー(mode=copy)または切り取り(mode=cut)したものを貼り付ける"""
         try:

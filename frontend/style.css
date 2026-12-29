@@ -685,6 +685,52 @@ body {
   user-select: none;
 }
 
+.menu-actions {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+}
+
+.menu-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 56px;
+  padding: 6px 4px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  color: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menu-action svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: #2f6fb0;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.menu-action:hover {
+  background: var(--surface-1);
+}
+
+.menu-action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.menu-action:disabled:hover {
+  background: none;
+}
+
 .menu-item {
   padding: 6px 10px;
   border-radius: 4px;

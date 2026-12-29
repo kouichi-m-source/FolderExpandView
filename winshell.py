@@ -1,7 +1,9 @@
 """Windows固有の情報(アイコン、種類名、ドライブ、特殊フォルダ)。Windows以外ではNoneや空を返す"""
 import ctypes
 import os
+import struct
 import sys
+import time
 import uuid
 
 IS_WINDOWS = sys.platform.startswith("win")
@@ -186,3 +188,71 @@ def drives():
         default = {2: "USB ドライブ", 3: "ローカル ディスク", 4: "ネットワーク ドライブ", 5: "CD ドライブ"}
         result.append((f"{label or default.get(kind, 'ドライブ')} ({letter}:)", root))
     return result
+
+
+# ---------- ファイルのクリップボード(エクスプローラーと共通) ----------
+
+_memory_clipboard = {"paths": [], "mode": None}  # Windows以外ではアプリ内だけで保持する
+_DROPEFFECT_MOVE = 2
+_DROPEFFECT_COPY = 5  # エクスプローラーがコピーのときに入れる値
+
+
+def _open_clipboard():
+    """ほかのアプリが使っている瞬間は開けないので、少し待ってやり直す"""
+    import pywintypes
+    import win32clipboard
+
+    for attempt in range(10):
+        try:
+            win32clipboard.OpenClipboard()
+            return
+        except pywintypes.error:
+            if attempt == 9:
+                raise OSError("クリップボードを開けませんでした")
+            time.sleep(0.05)
+
+
+def set_file_clipboard(paths, mode):
+    """mode は "copy" か "cut"。paths が空ならクリップボードを空にする"""
+    if not IS_WINDOWS:
+        _memory_clipboard.update(paths=list(paths), mode=mode if paths else None)
+        return
+    import win32clipboard
+    import win32con
+
+    _open_clipboard()
+    try:
+        win32clipboard.EmptyClipboard()
+        if paths:
+            # DROPFILES構造体(20バイト)のあとに、NUL区切りのパスを並べる
+            names = "\0".join(os.path.normpath(p) for p in paths) + "\0\0"
+            header = struct.pack("<IiiII", 20, 0, 0, 0, 1)
+            win32clipboard.SetClipboardData(win32con.CF_HDROP, header + names.encode("utf-16-le"))
+            effect = win32clipboard.RegisterClipboardFormat("Preferred DropEffect")
+            value = _DROPEFFECT_MOVE if mode == "cut" else _DROPEFFECT_COPY
+            win32clipboard.SetClipboardData(effect, struct.pack("<I", value))
+    finally:
+        win32clipboard.CloseClipboard()
+
+
+def get_file_clipboard():
+    """クリップボードにあるファイル。無ければ paths は空"""
+    if not IS_WINDOWS:
+        return dict(_memory_clipboard)
+    import win32clipboard
+    import win32con
+
+    _open_clipboard()
+    try:
+        if not win32clipboard.IsClipboardFormatAvailable(win32con.CF_HDROP):
+            return {"paths": [], "mode": None}
+        paths = list(win32clipboard.GetClipboardData(win32con.CF_HDROP))
+        mode = "copy"
+        effect = win32clipboard.RegisterClipboardFormat("Preferred DropEffect")
+        if win32clipboard.IsClipboardFormatAvailable(effect):
+            data = win32clipboard.GetClipboardData(effect)
+            if struct.unpack("<I", bytes(data[:4]))[0] & _DROPEFFECT_MOVE:
+                mode = "cut"
+        return {"paths": paths, "mode": mode}
+    finally:
+        win32clipboard.CloseClipboard()
