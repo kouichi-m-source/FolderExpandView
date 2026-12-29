@@ -62,6 +62,8 @@ let clipboard = { paths: [], mode: null }; // mode: "copy" | "cut"
 const selection = new Set(); // 選択中のパス
 let selectionAnchor = null;
 let dragged = []; // ドラッグ中のパス
+let canDragOut = false; // 外へのドラッグ(Windowsのドラッグ)が使えるか
+let nativeDrag = false; // Windowsのドラッグの最中
 let places = { folders: [], drives: [] };
 const sideExpanded = new Map(); // サイドバーで開いているパス -> サブフォルダ
 
@@ -342,6 +344,11 @@ function setupItem(el, node) {
   });
   el.addEventListener("dragstart", (e) => {
     if (!selection.has(node.path)) selectOnly(node.path);
+    if (canDragOut) {
+      e.preventDefault(); // WebViewのドラッグは止めて、Windowsのドラッグに置き換える
+      startNativeDrag(topLevel([...selection]));
+      return;
+    }
     dragged = topLevel([...selection]);
     e.dataTransfer.setData("text/plain", dragged.join("\n"));
     e.dataTransfer.effectAllowed = "copyMove";
@@ -519,8 +526,11 @@ function setupDropTarget(el, dest) {
   el.addEventListener("dragover", (e) => {
     if (!dragged.length) return; // アプリの外からのドラッグは、document側で扱う
     e.stopPropagation();
-    if (!allowed()) return;
     e.preventDefault();
+    if (!allowed()) {
+      e.dataTransfer.dropEffect = "none";
+      return;
+    }
     e.dataTransfer.dropEffect = dropMode(e, dest) === "copy" ? "copy" : "move";
     el.classList.add("drop-target");
   });
@@ -544,7 +554,8 @@ let externalDrop = null; // { dest, ctrlKey, shiftKey } パスはPython側から
 let externalTarget = null; // 行き先として色を付けている要素
 
 function isExternalDrag(e) {
-  return !dragged.length && e.dataTransfer.types.includes("Files");
+  // 自分で始めたドラッグは、行き先が自分の画面でも「アプリ内」として扱う
+  return !nativeDrag && !dragged.length && e.dataTransfer.types.includes("Files");
 }
 
 // フォルダや囲いの上ならそのフォルダ、一覧の余白なら開いているフォルダ
@@ -555,7 +566,23 @@ function externalDest(target) {
   return content.contains(target) && tab && tab.path && !tab.error ? { el: null, dest: tab.path } : null;
 }
 
+// カーソルの上に、実際に行う操作を出す(Windows側の表示は安全のため常に「コピー」になる)
+const dragHint = document.createElement("div");
+dragHint.id = "drag-hint";
+dragHint.hidden = true;
+document.body.appendChild(dragHint);
+
+function showDragHint(e, text) {
+  dragHint.textContent = text;
+  dragHint.hidden = false;
+  const left = Math.min(e.clientX + 8, window.innerWidth - dragHint.offsetWidth - 4);
+  const above = e.clientY - dragHint.offsetHeight - 12;
+  dragHint.style.left = `${Math.max(4, left)}px`;
+  dragHint.style.top = `${above < 4 ? e.clientY + 48 : above}px`; // 上端では下に出す
+}
+
 function clearExternalHint() {
+  dragHint.hidden = true;
   if (externalTarget) externalTarget.classList.remove("drop-target");
   externalTarget = null;
   updateStatus();
@@ -563,7 +590,9 @@ function clearExternalHint() {
 
 // 画面がファイルを開いてしまわないように、外からのドラッグはすべてここで止める
 document.addEventListener("dragover", (e) => {
+  const accepted = e.defaultPrevented; // 内側の行き先が受け付けたか
   e.preventDefault();
+  if (nativeDrag && !accepted) e.dataTransfer.dropEffect = "none";
   if (!isExternalDrag(e)) return;
   const found = externalDest(e.target);
   clearExternalHint();
@@ -574,6 +603,7 @@ document.addEventListener("dragover", (e) => {
   externalTarget = found.el;
   if (externalTarget) externalTarget.classList.add("drop-target");
   const how = e.ctrlKey ? "コピー" : e.shiftKey ? "移動" : "移動(別のドライブからはコピー)";
+  showDragHint(e, `→「${baseName(found.dest)}」へ${how}`);
   statusBar.textContent = `「${baseName(found.dest)}」へ${how}　|　Ctrl: コピー　Shift: 移動`;
 });
 
@@ -623,6 +653,28 @@ content.addEventListener("drop", async (e) => {
   dragged = [];
   await transfer(paths, tab.path, mode);
 });
+
+/* ---------- 外へのドラッグ ---------- */
+
+async function startNativeDrag(paths) {
+  if (nativeDrag) return;
+  nativeDrag = true;
+  dragged = paths;
+  let result;
+  try {
+    result = await api().start_drag(paths);
+    // 自分の画面に落とした場合のdropイベントが、後から届くことがあるので少し待つ
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  } finally {
+    const droppedOutside = dragged.length > 0; // 画面内のdropは dragged を空にする
+    dragged = [];
+    nativeDrag = false;
+    mouseIsDown = false; // Windowsのドラッグ中はmouseupが画面に届かない
+    document.querySelectorAll(".drop-target").forEach((el) => el.classList.remove("drop-target"));
+    if (droppedOutside && !isBusy()) await refreshCurrent(); // 移動された分を反映する
+  }
+  if (result && !result.ok) alert(result.error || "ドラッグできませんでした");
+}
 
 /* ---------- グリッド(大アイコン)表示 ---------- */
 
@@ -1470,6 +1522,7 @@ async function restoreSession() {
 }
 
 window.addEventListener("pywebviewready", async () => {
+  canDragOut = (await api().can_drag_out()).ok;
   await restoreSession();
   loadPlaces();
 });
