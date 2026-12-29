@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 
+import dragout
 import state
 import winshell
 
@@ -246,6 +247,17 @@ class Api:
             if not os.path.exists(candidate):
                 return candidate
             i += 1
+
+    def can_drag_out(self):
+        return {"ok": dragout.IS_WINDOWS}
+
+    def start_drag(self, paths):
+        """外へもドロップできるドラッグを始める。終わるまで戻らない"""
+        try:
+            import webview
+            return dragout.start_drag(webview.windows[0].native, paths)
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
 
     def set_clipboard(self, paths, mode: str):
         """コピー・切り取りしたファイルを、Windowsのクリップボードに置く"""
