@@ -99,3 +99,15 @@ def test_windows_icons_and_places(api, work):
         assert api.get_icon(path, 48)["ok"]
     places = api.list_places()
     assert places["folders"] and places["drives"]
+
+
+def test_clipboard_round_trip(api, work):
+    (work / "a.txt").write_text("x")
+    (work / "日本語 フォルダ").mkdir()
+    paths = [str(work / "a.txt"), str(work / "日本語 フォルダ")]
+    for mode in ("copy", "cut"):
+        assert api.set_clipboard(paths, mode)["ok"]
+        got = api.get_clipboard()
+        assert (got["paths"], got["mode"]) == (paths, mode)
+    assert api.set_clipboard([], None)["ok"]
+    assert api.get_clipboard()["paths"] == []

@@ -333,10 +333,7 @@ function setupItem(el, node) {
   el.draggable = true;
   el.title = `${node.name}\n種類: ${node.type}\n更新日時: ${node.modified}` + (node.is_dir ? "" : `\nサイズ: ${formatSize(node.size)}`);
 
-  el.addEventListener("click", (e) => selectByClick(node.path, e));
-  el.addEventListener("dblclick", (e) => {
-    if (!e.ctrlKey && !e.shiftKey) openNode(node);
-  });
+  el.addEventListener("click", (e) => clickItem(node, e));
   el.addEventListener("contextmenu", (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -352,6 +349,42 @@ function setupItem(el, node) {
   el.addEventListener("dragend", () => (dragged = []));
   if (node.is_dir) setupDropTarget(el, node.path);
 }
+
+/* ---------- クリック ---------- */
+
+const DOUBLE_CLICK_MS = 500;
+let lastClick = null; // { node, time, x, y }
+
+// ワンクリックで選択(フォルダはその場で展開・折りたたみ)。Ctrl・Shiftは選択だけ
+function clickItem(node, e) {
+  if (e.ctrlKey || e.shiftKey) {
+    selectByClick(node.path, e);
+    return;
+  }
+  selectOnly(node.path);
+  lastClick = { node, time: e.timeStamp, x: e.clientX, y: e.clientY };
+  if (node.is_dir) toggleExpand(node);
+}
+
+// 展開するとアイコンの位置が動くので、ダブルクリックは「押した場所と時間」で判定し、
+// 2回目の下に何があっても、1回目に押した項目を開く
+document.addEventListener(
+  "click",
+  (e) => {
+    if (!lastClick) return;
+    const { node, time, x, y } = lastClick;
+    lastClick = null;
+    const again = e.timeStamp - time <= DOUBLE_CLICK_MS && Math.abs(e.clientX - x) <= 4 && Math.abs(e.clientY - y) <= 4;
+    if (!again || e.ctrlKey || e.shiftKey) return;
+    e.stopPropagation();
+    hideContextMenu();
+    openNode(node);
+  },
+  true
+);
+
+// キー操作で一覧が変わったあとのクリックは、ダブルクリックとして数えない
+document.addEventListener("keydown", () => (lastClick = null), true);
 
 /* ---------- 選択 ---------- */
 
@@ -881,11 +914,50 @@ function placeMenu(x, y) {
   contextMenu.style.top = `${Math.max(0, Math.min(y, window.innerHeight - contextMenu.offsetHeight - 4))}px`;
 }
 
-function showItemMenu(x, y, node) {
+// Windows 11と同じく、よく使う操作はメニューの上段にアイコンで並べる
+function addMenuActions(actions) {
+  const row = document.createElement("div");
+  row.className = "menu-actions";
+  for (const { icon, label, hint, onClick, disabled } of actions) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "menu-action";
+    button.disabled = Boolean(disabled);
+    button.title = `${label} (${hint})`;
+    button.innerHTML = `<svg viewBox="0 0 20 20"><path d="${TOOL_ICONS[icon]}"/></svg>`;
+    const text = document.createElement("span");
+    text.textContent = label;
+    button.appendChild(text);
+    button.addEventListener("click", () => {
+      hideContextMenu();
+      onClick();
+    });
+    row.appendChild(button);
+  }
+  contextMenu.appendChild(row);
+}
+
+async function showItemMenu(x, y, node) {
+  await syncClipboard();
   contextMenu.innerHTML = "";
   const single = selection.size === 1;
 
+  addMenuActions([
+    { icon: "cut", label: "切り取り", hint: "Ctrl+X", onClick: () => setClipboard("cut") },
+    { icon: "copy", label: "コピー", hint: "Ctrl+C", onClick: () => setClipboard("copy") },
+    {
+      icon: "paste",
+      label: "貼り付け",
+      hint: "Ctrl+V",
+      onClick: () => pasteInto(node.path),
+      disabled: !(single && node.is_dir && clipboard.paths.length),
+    },
+    { icon: "rename", label: "名前の変更", hint: "F2", onClick: () => startRename(node.path), disabled: !single },
+    { icon: "trash", label: "削除", hint: "Delete", onClick: deleteSelection },
+  ]);
+
   if (single) {
+    addMenuSeparator();
     addMenuItem("開く", () => openNode(node), { hint: "Enter" });
     if (node.is_dir) {
       addMenuItem("新しいタブで開く", () => addTab(node.path));
@@ -894,16 +966,7 @@ function showItemMenu(x, y, node) {
     addMenuSeparator();
   }
 
-  addMenuItem("切り取り", () => setClipboard("cut"), { hint: "Ctrl+X" });
-  addMenuItem("コピー", () => setClipboard("copy"), { hint: "Ctrl+C" });
-  if (single && node.is_dir) {
-    addMenuItem("貼り付け", () => pasteInto(node.path), { disabled: !clipboard.paths.length });
-  }
-  addMenuSeparator();
-  if (single) addMenuItem("名前の変更", () => startRename(node.path), { hint: "F2" });
-  addMenuItem("削除", deleteSelection, { hint: "Delete" });
   if (single) {
-    addMenuSeparator();
     addMenuItem("プロパティ", () => api().show_properties(node.path));
   }
 
@@ -920,7 +983,8 @@ function addSortItems() {
   addMenuItem(`${tab.sortAsc ? "　 " : "● "}降順`, () => setSort(tab.sortKey, false));
 }
 
-function showEmptyAreaMenu(x, y, destDir) {
+async function showEmptyAreaMenu(x, y, destDir) {
+  await syncClipboard();
   contextMenu.innerHTML = "";
   addMenuItem("大アイコン", () => setViewMode("grid"));
   addMenuItem("詳細", () => setViewMode("detail"));
@@ -953,11 +1017,42 @@ content.addEventListener("contextmenu", (e) => {
 
 /* ---------- ファイル操作 ---------- */
 
-function setClipboard(mode) {
+// クリップボードはWindows本体のものを使うので、エクスプローラーとの間でも貼り付けられる
+async function setClipboard(mode) {
   if (!selection.size) return;
-  clipboard = { paths: topLevel([...selection]), mode };
+  const paths = topLevel([...selection]);
+  const result = await api().set_clipboard(paths, mode);
+  if (!result.ok) {
+    alert(result.error || "コピーできませんでした");
+    return;
+  }
+  clipboard = { paths, mode };
   applySelection();
 }
+
+// ほかのアプリでコピーされた内容を取り込む
+async function syncClipboard() {
+  const result = await api().get_clipboard();
+  if (!result.ok) return;
+  clipboard = { paths: result.paths, mode: result.mode };
+  applySelection();
+}
+
+// エクスプローラーなどから戻ってきたら、外での変更を反映する。
+// ウィンドウを選ぶためのクリックが消えないよう、少し待ち、操作中なら読み直さない
+let mouseIsDown = false;
+document.addEventListener("mousedown", () => (mouseIsDown = true), true);
+document.addEventListener("mouseup", () => (mouseIsDown = false), true);
+const isBusy = () =>
+  mouseIsDown || dragged.length || contextMenu.style.display === "block" || grid.querySelector(".rename-input");
+
+window.addEventListener("focus", async () => {
+  if (!window.pywebview || !activeTab()) return;
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  if (isBusy()) return;
+  await syncClipboard();
+  if (!isBusy()) await refreshCurrent();
+});
 
 // コピーまたは移動をまとめて行う。成功した件数があれば読み直す
 async function transfer(paths, destDir, mode) {
@@ -973,10 +1068,12 @@ async function transfer(paths, destDir, mode) {
 }
 
 async function pasteInto(destDir) {
+  await syncClipboard();
   if (!clipboard.paths.length) return;
   const { paths, mode } = clipboard;
   const ok = await transfer(paths, destDir, mode);
   if (ok && mode === "cut") {
+    await api().set_clipboard([], null);
     clipboard = { paths: [], mode: null };
     applySelection();
   }
